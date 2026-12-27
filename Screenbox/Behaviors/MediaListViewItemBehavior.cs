@@ -51,6 +51,7 @@ internal sealed partial class MediaListViewItemBehavior : Behavior<Control>
     {
         base.OnDetaching();
         AssociatedObject.Loaded -= AssociatedObjectOnLoaded;
+        AssociatedObject.DataContextChanged -= AssociatedObjectOnDataContextChanged;
         if (_selector == null) return;
         SelectorItem selector = _selector;
 
@@ -96,6 +97,7 @@ internal sealed partial class MediaListViewItemBehavior : Behavior<Control>
         // The item marks pointer presses as handled itself, so a plain event subscription never sees them.
         if (Tile is not null)
         {
+            AssociatedObject.DataContextChanged += AssociatedObjectOnDataContextChanged;
             _pressedHandler = SelectorOnPointerPressed;
             _releasedHandler = SelectorOnPointerReleased;
             selector.AddHandler(UIElement.PointerPressedEvent, _pressedHandler, true);
@@ -176,6 +178,17 @@ internal sealed partial class MediaListViewItemBehavior : Behavior<Control>
         // Hiding the play button while it has focus would leave a keyboard user on something they cannot see.
         if (Tile is not null && IsPlayButtonFocused) return;
         GoToPointerState(NormalState);
+    }
+
+    /// <summary>
+    /// A tile given to another item, or taken out and put back as a dragged part is, never hears the pointer leave, and
+    /// would keep its hover outline.
+    /// </summary>
+    private void AssociatedObjectOnDataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
+    {
+        if (!_isPointerOver) return;
+        _isPointerOver = false;
+        GoToPointerState(IsPlayButtonFocused ? PointerOverState : NormalState);
     }
 
     private void SelectorOnPointerEntered(object sender, PointerRoutedEventArgs e)
