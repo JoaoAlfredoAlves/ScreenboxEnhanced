@@ -328,6 +328,18 @@ internal sealed partial class FolderArranger
         ElementCompositionPreview.GetElementVisual(element).StartAnimation("Opacity", animation);
     }
 
+    /// <summary>
+    /// Fades a tile in. Not with an OpacityTransition: once a tile has had one, even one since removed, Windows refuses
+    /// the visual that <see cref="Glide"/> needs, and the next drag past that tile ended the app.
+    /// </summary>
+    private static void FadeIn(UIElement tile)
+    {
+        var fade = new DoubleAnimation { From = 0, To = 1, Duration = LiftTime, FillBehavior = FillBehavior.Stop };
+        Storyboard.SetTarget(fade, tile);
+        Storyboard.SetTargetProperty(fade, "Opacity");
+        new Storyboard { Children = { fade } }.Begin();
+    }
+
     private Point LiftedAt() => new(_pointerAt.X - _grabbedAt.X, _pointerAt.Y - _grabbedAt.Y);
 
     private static Vector3 ToVector(Point point) => new((float)point.X, (float)point.Y, 0);
@@ -352,8 +364,17 @@ internal sealed partial class FolderArranger
         }
 
         if (nearest < 0 || nearest == _viewModel.Items.IndexOf(_folder)) return;
-        Glide(() => _viewModel.MoveFolder(_folder, nearest));
-        ShowOutline(glides: true);
+        try
+        {
+            Glide(() => _viewModel.MoveFolder(_folder, nearest));
+            ShowOutline(glides: true);
+        }
+        catch (Exception e)
+        {
+            // Called from pointer and frame events, where an escaping exception would end the app.
+            _logger.LogError(e, "Failed to move a show's part to another place.");
+            Stop();
+        }
     }
 
     private void ShowOutline(bool glides)
@@ -399,7 +420,6 @@ internal sealed partial class FolderArranger
 
     private void HideTile(UIElement tile)
     {
-        tile.OpacityTransition = null;
         tile.Opacity = 0;
         _hiddenTiles.Add(tile);
     }
@@ -461,8 +481,8 @@ internal sealed partial class FolderArranger
                 // The name fades back in while the poster still covers the tile's own.
                 foreach (UIElement tile in _hiddenTiles)
                 {
-                    tile.OpacityTransition = new ScalarTransition { Duration = LiftTime };
                     tile.Opacity = 1;
+                    FadeIn(tile);
                 }
 
                 await Task.Delay(LiftTime);
@@ -479,7 +499,6 @@ internal sealed partial class FolderArranger
         _grid.ContainerContentChanging -= OnTileChanging;
         foreach (UIElement tile in _hiddenTiles)
         {
-            tile.OpacityTransition = null;
             tile.Opacity = 1;
         }
 

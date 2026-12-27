@@ -2,6 +2,14 @@
 
 What changed in each version of Screenbox Enhanced, newest first. Downloads are on the [releases page](https://github.com/KayTwoOne/ScreenboxEnhanced/releases).
 
+## [1.5.7](https://github.com/KayTwoOne/ScreenboxEnhanced/releases/tag/v1.5.7), 2026-12-27
+
+A fix for a crash when you put the parts of a show in your own order.
+
+### Fixed
+
+- **Dragging a show's parts no longer closes the app.** After you had moved one part, dragging another past it could close Screenbox. This began in 1.5.5.
+
 ## [1.5.6](https://github.com/KayTwoOne/ScreenboxEnhanced/releases/tag/v1.5.6), 2026-12-25
 
 MP4 clips now start and end where you mark them, and you can save a clip as a GIF.
