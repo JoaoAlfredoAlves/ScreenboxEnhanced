@@ -154,13 +154,11 @@ public sealed partial class PlayerControls : UserControl
         if (AspectRatioSubMenu.Items?.FirstOrDefault(x => (string)x.Tag == aspectRatio) is RadioMenuFlyoutItem
             matchItem)
         {
-            matchItem.IsChecked = true;
             matchItem.Command?.Execute(matchItem.CommandParameter);
         }
         else
         {
-            CustomAspectRatioMenuItem.IsChecked = true;
-            ViewModel.SetAspectRatioCommand.Execute(aspectRatio);
+            PlaybackSession.SetAspectRatioCommand.Execute(aspectRatio);
         }
     }
 
@@ -190,6 +188,12 @@ public sealed partial class PlayerControls : UserControl
             return;
 
         ViewModel.HandleSubtitleToggleKey(args.KeyboardAccelerator.Modifiers);
+        args.Handled = true;
+    }
+
+    private void KeyboardAcceleratorRotateCounterClockwise_OnInvoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        PlaybackSession.RotateVideoByCommand.Execute(-90);
         args.Handled = true;
     }
 
@@ -634,5 +638,24 @@ public sealed partial class PlayerControls : UserControl
     private void AdaptiveControlStates_OnCurrentStateChanged(object sender, VisualStateChangedEventArgs e)
     {
         if (e.NewState?.Name == nameof(AdaptiveHidden)) MotionHelper.SkipIfStill(AdaptiveHiddenEntrance);
+    }
+
+    private bool IsAspectRatioSelected(string currentAspectRatio, string targetAspectRatio)
+    {
+        return string.Equals(currentAspectRatio, targetAspectRatio, StringComparison.Ordinal);
+    }
+
+    private bool IsCustomAspectRatio(string aspectRatio)
+    {
+        foreach (var item in AspectRatioSubMenu.Items.OfType<RadioMenuFlyoutItem>())
+        {
+            if (item.CommandParameter is string presetAspectRatio
+                && string.Equals(aspectRatio, presetAspectRatio, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

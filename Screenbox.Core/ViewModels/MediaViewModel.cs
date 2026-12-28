@@ -130,11 +130,6 @@ public sealed partial class MediaViewModel : ObservableRecipient, IMediaPlayback
         UpdateCaptions();
     }
 
-    public override string ToString()
-    {
-        return $"{Name}; {Caption}";
-    }
-
     public void SetOptions(string options)
     {
         string[] opts =         VlcArgumentHelper.ParseArguments(options)

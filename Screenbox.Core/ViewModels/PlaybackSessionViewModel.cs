@@ -1,11 +1,16 @@
+using System;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using CommunityToolkit.Mvvm.Messaging.Messages;
 using Screenbox.Core.Contexts;
+using Screenbox.Core.Enums;
 using Screenbox.Core.Events;
+using Screenbox.Core.Helpers;
 using Screenbox.Core.Messages;
 using Screenbox.Core.Playback;
+using Windows.Foundation;
 using Windows.System;
 
 namespace Screenbox.Core.ViewModels;
@@ -15,6 +20,8 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
     IRecipient<PropertyChangedMessage<IMediaPlayer?>>,
     IRecipient<ResetPlaybackSessionMessage>
 {
+    public const string DefaultAspectRatio = "Fit";
+
     [ObservableProperty]
     public partial double PlaybackRate { get; set; }
 
@@ -23,6 +30,18 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
 
     [ObservableProperty]
     public partial double SubtitleTimingOffset { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ResetVideoSettingsCommand))]
+    public partial VideoTransform VideoTransform { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ResetVideoSettingsCommand))]
+    public partial string AspectRatio { get; set; }
+
+    private bool CanResetVideoSettings =>
+        VideoTransform != VideoTransform.Normal
+        || !string.Equals(AspectRatio, DefaultAspectRatio, StringComparison.Ordinal);
 
     private IMediaPlayer? MediaPlayer => _playerContext.MediaPlayer;
 
@@ -37,6 +56,7 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
         PlaybackRate = 1.0;
         AudioTimingOffset = 0.0;
         SubtitleTimingOffset = 0.0;
+        AspectRatio = DefaultAspectRatio;
 
         Messenger.Register<ChangePlaybackRateRequestMessage>(this);
         Messenger.Register<PropertyChangedMessage<IMediaPlayer?>>(this);
@@ -75,6 +95,7 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
     public void Receive(ResetPlaybackSessionMessage message)
     {
         ResetTimingOffsets();
+        ResetVideoTransform();
     }
 
     partial void OnPlaybackRateChanged(double value)
@@ -105,6 +126,105 @@ public sealed partial class PlaybackSessionViewModel : ObservableRecipient,
     private void SetPlaybackRate(double rate)
     {
         PlaybackRate = rate;
+    }
+
+    [RelayCommand]
+    private void RotateVideoBy(int degrees)
+    {
+        VideoTransform next = VideoTransformHelper.RotateBy(VideoTransform, degrees);
+        if (VideoTransform == next)
+        {
+            return;
+        }
+
+        VideoTransform = next;
+        ApplyVideoTransform(showOsd: true);
+    }
+
+    [RelayCommand]
+    private void FlipVideoHorizontal()
+    {
+        VideoTransform = VideoTransformHelper.FlipHorizontal(VideoTransform);
+        ApplyVideoTransform(showOsd: true);
+    }
+
+    [RelayCommand]
+    private void FlipVideoVertical()
+    {
+        VideoTransform = VideoTransformHelper.FlipVertical(VideoTransform);
+        ApplyVideoTransform(showOsd: true);
+    }
+
+    [RelayCommand]
+    private void SetAspectRatio(string aspect)
+    {
+        Size aspectRatio;
+        switch (aspect)
+        {
+            case DefaultAspectRatio:
+                aspectRatio = new Size(0, 0);
+                break;
+            case "Fill":
+                aspectRatio = new Size(double.NaN, double.NaN);
+                break;
+            default:
+                string[] values = aspect.Split(':', StringSplitOptions.RemoveEmptyEntries);
+                if (values.Length != 2) return;
+                if (!double.TryParse(values[0], NumberStyles.Float, CultureInfo.InvariantCulture, out double width)) return;
+                if (!double.TryParse(values[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double height)) return;
+                aspectRatio = new Size(width, height);
+                break;
+        }
+
+        AspectRatio = aspectRatio is { Width: 0, Height: 0 } ? DefaultAspectRatio : aspect;
+        Messenger.Send(new ChangeAspectRatioMessage(aspectRatio));
+        Messenger.Send(new PlayerOsdUpdateMessage(PlaybackCommandKind.AspectRatio, value: AspectRatio).ShowMessage());
+    }
+
+    [RelayCommand(CanExecute = nameof(CanResetVideoSettings))]
+    private void ResetVideoSettings()
+    {
+        bool aspectRatioChanged = !string.Equals(AspectRatio, DefaultAspectRatio, StringComparison.Ordinal);
+        bool transformChanged = VideoTransform != VideoTransform.Normal;
+        if (!aspectRatioChanged && !transformChanged)
+        {
+            return;
+        }
+
+        if (aspectRatioChanged)
+        {
+            AspectRatio = DefaultAspectRatio;
+            Messenger.Send(new ChangeAspectRatioMessage(new Size(0, 0)));
+        }
+
+        if (transformChanged)
+        {
+            VideoTransform = VideoTransform.Normal;
+            Messenger.Send(new ChangeVideoTransformMessage(VideoTransform));
+        }
+
+        Messenger.Send(new PlayerOsdUpdateMessage(PlaybackCommandKind.VideoSettingsReset).ShowMessage());
+    }
+
+    private void ResetVideoTransform()
+    {
+        if (VideoTransform == VideoTransform.Normal)
+        {
+            return;
+        }
+
+        VideoTransform = VideoTransform.Normal;
+        ApplyVideoTransform(showOsd: false);
+    }
+
+    private void ApplyVideoTransform(bool showOsd)
+    {
+        Messenger.Send(new ChangeVideoTransformMessage(VideoTransform));
+
+        if (showOsd)
+        {
+            Messenger.Send(new PlayerOsdUpdateMessage(PlaybackCommandKind.VideoTransform, value: VideoTransform).ShowMessage());
+        }
     }
 
     private void OnPlayerPlaybackRateChanged(IMediaPlayer sender, ValueChangedEventArgs<double> args)
