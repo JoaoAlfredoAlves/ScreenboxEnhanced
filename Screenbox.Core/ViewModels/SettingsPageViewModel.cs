@@ -26,7 +26,6 @@ namespace Screenbox.Core.ViewModels;
 
 public sealed partial class SettingsPageViewModel : ObservableRecipient,
     IRecipient<SettingChangedMessage<PlayerSettingsContext, int>>,
-    IRecipient<DiscordStatusChangedMessage>,
     IRecipient<PropertyChangedMessage<HiddenPaths>>,
     IRecipient<PropertyChangedMessage<VideosLibrary>>
 {
@@ -99,27 +98,6 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     /// <summary>Gets the library scan, which runs on when this page is left.</summary>
     public MetadataScanContext MetadataScan { get; }
 
-    /// <summary>Gets or sets whether Discord shows what is playing.</summary>
-    [ObservableProperty] public partial bool DiscordEnabled { get; set; }
-
-    /// <summary>Gets or sets whether Discord shows a poster from the web.</summary>
-    [ObservableProperty] public partial bool DiscordShowArtwork { get; set; }
-
-    /// <summary>Gets or sets whether Discord shows the episode's own title.</summary>
-    [ObservableProperty] public partial bool DiscordShowEpisodeTitle { get; set; }
-
-    /// <summary>Gets where the Discord activity stands.</summary>
-    [ObservableProperty] public partial DiscordStatus DiscordConnectionStatus { get; set; }
-
-    /// <summary>Gets or sets whether to ask for the newest version once a day.</summary>
-    [ObservableProperty] public partial bool CheckForUpdates { get; set; }
-
-    /// <summary>Gets this app's version.</summary>
-    public string CurrentVersion => _updateService.CurrentVersion.ToString();
-
-    /// <summary>Gets what is known about a newer version, and how far getting it has come.</summary>
-    public UpdateContext Updates { get; }
-
     [ObservableProperty] public partial IReadOnlyList<StorageFolder> MusicLocations { get; set; } = [];
 
     [ObservableProperty] public partial IReadOnlyList<StorageFolder> VideoLocations { get; set; } = [];
@@ -150,9 +128,6 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     private readonly DispatcherQueueTimer _storageDeviceRefreshTimer;
     private readonly DeviceWatcher? _portableStorageDeviceWatcher;
     private readonly IPlaybackProgressTracker _playbackProgressTracker;
-    private readonly IDiscordPresenceService _discordPresenceService;
-    private readonly IUpdateService _updateService;
-    private readonly IUpdateCoordinator _updateCoordinator;
     private readonly IHiddenPathsService _hiddenPathsService;
     private readonly ILogger<SettingsPageViewModel> _logger;
     private static InitialValues? _initialValues;
@@ -185,10 +160,6 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         IMetadataScrapeCoordinator metadataScrapeCoordinator,
         IRecentMediaCoordinator recentMediaCoordinator,
         IPlaybackProgressTracker playbackProgressTracker,
-        IDiscordPresenceService discordPresenceService,
-        IUpdateService updateService,
-        IUpdateCoordinator updateCoordinator,
-        UpdateContext updates,
         IHiddenPathsService hiddenPathsService,
         ILogger<SettingsPageViewModel> logger)
     {
@@ -203,10 +174,6 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         _metadataScrapeCoordinator = metadataScrapeCoordinator;
         _recentMediaCoordinator = recentMediaCoordinator;
         _playbackProgressTracker = playbackProgressTracker;
-        _discordPresenceService = discordPresenceService;
-        _updateService = updateService;
-        _updateCoordinator = updateCoordinator;
-        Updates = updates;
         _hiddenPathsService = hiddenPathsService;
         _logger = logger;
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
@@ -221,7 +188,6 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         }
 
         Messenger.Register<SettingChangedMessage<PlayerSettingsContext, int>>(this);
-        Messenger.Register<DiscordStatusChangedMessage>(this);
         Messenger.Register<PropertyChangedMessage<HiddenPaths>>(this);
         UpdateHiddenItems();
 
@@ -251,11 +217,6 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         MetadataUseJikan = LibrarySettings.MetadataUseJikan;
         MetadataUseTmdb = LibrarySettings.MetadataUseTmdb;
         TmdbApiKey = LibrarySettings.TmdbApiKey;
-        DiscordEnabled = GeneralSettings.DiscordEnabled;
-        DiscordShowArtwork = GeneralSettings.DiscordShowArtwork;
-        DiscordShowEpisodeTitle = GeneralSettings.DiscordShowEpisodeTitle;
-        DiscordConnectionStatus = _discordPresenceService.Status;
-        CheckForUpdates = GeneralSettings.CheckForUpdates;
 
         // Setting initial values for relaunch check
         _initialValues ??= new InitialValues(GlobalArguments, AdvancedMode, VideoUpscaling, Language, AccentMode, CustomAccent, GeneralSettings.Theme, ColourTheme, ButtonShape, PosterCorners);
@@ -420,63 +381,6 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         int scale = SubtitleScaleRange.FromSlider(value);
         if (PlayerSettings.SubtitleScale == scale) return;
         PlayerSettings.SubtitleScale = scale;
-    }
-
-    // Each of these returns early while the constructor reads the setting in, which is not a change.
-    partial void OnDiscordEnabledChanged(bool value)
-    {
-        if (value == GeneralSettings.DiscordEnabled) return;
-        GeneralSettings.DiscordEnabled = value;
-        _discordPresenceService.SetEnabled(value);
-    }
-
-    partial void OnDiscordShowArtworkChanged(bool value)
-    {
-        if (value == GeneralSettings.DiscordShowArtwork) return;
-        GeneralSettings.DiscordShowArtwork = value;
-        _discordPresenceService.Refresh();
-    }
-
-    partial void OnDiscordShowEpisodeTitleChanged(bool value)
-    {
-        if (value == GeneralSettings.DiscordShowEpisodeTitle) return;
-        GeneralSettings.DiscordShowEpisodeTitle = value;
-        _discordPresenceService.Refresh();
-    }
-
-    partial void OnCheckForUpdatesChanged(bool value) => GeneralSettings.CheckForUpdates = value;
-
-    /// <summary>Does what the update button says: asks, downloads, stops the download or opens the download page.</summary>
-    public async Task ContinueUpdateAsync()
-    {
-        switch (Updates.State)
-        {
-            case UpdateState.Downloading:
-                _updateCoordinator.CancelDownload();
-                break;
-            case UpdateState.Available or UpdateState.DownloadInterrupted or UpdateState.DownloadDamaged
-                or UpdateState.DownloadTooLarge or UpdateState.InstallFailed:
-                // What was found may be old by now: a newer version, a file that was replaced, or no release at all.
-                await _updateCoordinator.CheckAsync();
-                if (Updates.State is not UpdateState.Available) break;
-                await (Updates.Megabytes > 0 ? _updateCoordinator.DownloadAsync() : OpenDownloadPageAsync());
-                break;
-            default:
-                await _updateCoordinator.CheckAsync();
-                break;
-        }
-    }
-
-    /// <summary>Opens the newest version's page on GitHub.</summary>
-    public Task OpenDownloadPageAsync() => Launcher.LaunchUriAsync(UpdateService.ReleasePage).AsTask();
-
-    /// <summary>Installs the downloaded version, which closes the app.</summary>
-    public Task InstallUpdateAsync() => _updateCoordinator.InstallAsync();
-
-    /// <summary>Follows the Discord helper's status, which arrives on a background thread.</summary>
-    public void Receive(DiscordStatusChangedMessage message)
-    {
-        _dispatcherQueue.TryEnqueue(() => DiscordConnectionStatus = message.Value);
     }
 
     partial void OnMetadataEnabledChanged(bool value)

@@ -38,18 +38,16 @@ public sealed partial class ClipViewModel : ObservableRecipient
     private readonly PlayerContext _playerContext;
     private readonly PlayQueueContext _playQueue;
     private readonly IFilesService _filesService;
-    private readonly UpdateContext _updates;
     private StorageFile? _source;
     private ISingleSelectMediaTrackList<AudioTrack>? _audioTracks;
     private ISubtitleTrackList? _subtitleTracks;
     private CancellationTokenSource? _saving;
 
-    public ClipViewModel(PlayerContext playerContext, PlayQueueContext playQueue, IFilesService filesService, UpdateContext updates)
+    public ClipViewModel(PlayerContext playerContext, PlayQueueContext playQueue, IFilesService filesService)
     {
         _playerContext = playerContext;
         _playQueue = playQueue;
         _filesService = filesService;
-        _updates = updates;
         _playQueue.PropertyChanged += PlayQueueOnPropertyChanged;
     }
 
@@ -253,9 +251,6 @@ public sealed partial class ClipViewModel : ObservableRecipient
     private async Task SaveAsync()
     {
         if (!CanSave || _source is not { } source || MarkIn is not { } start || MarkOut is not { } end) return;
-
-        // The update is about to close the app.
-        if (_updates.State is UpdateState.Installing) return;
 
         string type = source.FileType.ToLowerInvariant();
         bool fromMp4 = IsMp4(source);

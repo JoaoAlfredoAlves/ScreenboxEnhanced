@@ -138,15 +138,6 @@ sealed partial class App : Application
         ServiceHelpers.PopulateCoreServices(services);
         services.AddLivelyWallpaperServices();
 
-        // The Discord activity's words are the app's strings. Core never reads resources itself.
-        services.AddSingleton(_ => new DiscordActivityLabels(
-            Strings.Resources.DiscordActivityFilm,
-            Strings.Resources.DiscordActivityExtra,
-            Strings.Resources.DiscordActivityPlaying,
-            Strings.Resources.DiscordActivityPaused,
-            Strings.Resources.DiscordActivityPausedAt,
-            Strings.Resources.DiscordActivityMusic,
-            Strings.Resources.DiscordActivityBrowsing));
         services.AddLogging(builder =>
         {
 #if DEBUG
@@ -357,12 +348,6 @@ sealed partial class App : Application
 
             var settings = CommunityToolkit.Mvvm.DependencyInjection.Ioc.Default.GetRequiredService<GeneralSettingsContext>();
             rootFrame.RequestedTheme = settings.Theme.ToElementTheme();
-
-            // Opt-in. While Discord is off nothing is even resolved, so the helper never starts.
-            if (settings.DiscordEnabled)
-            {
-                CommunityToolkit.Mvvm.DependencyInjection.Ioc.Default.GetRequiredService<IDiscordPresenceService>().SetEnabled(true);
-            }
         }
 
         return rootFrame;

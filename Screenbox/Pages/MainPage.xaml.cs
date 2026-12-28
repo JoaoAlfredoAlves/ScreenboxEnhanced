@@ -252,9 +252,6 @@ public sealed partial class MainPage : Page, IContentFrame
             case (_, "scan"):
                 NavView_Navigate("settings");
                 break;
-            case (_, "whatsnew"):
-                _ = WhatsNewDialog.ShowNotesAsync();
-                break;
             case (VideosPage page, "videos"):
                 page.ReturnToTop();
                 break;

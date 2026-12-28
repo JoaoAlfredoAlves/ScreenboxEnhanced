@@ -68,8 +68,6 @@ public sealed partial class SettingsPage : Page
     /// <summary>The drawn windows, in the order of <see cref="ColourThemeOption"/>.</summary>
     private readonly ColourThemeSwatch[] _themeSwatches;
 
-    private UpdateState _lastUpdateState;
-
     public SettingsPage()
     {
         this.InitializeComponent();
@@ -93,9 +91,6 @@ public sealed partial class SettingsPage : Page
         base.OnNavigatedTo(e);
         AppearanceResources.AccentChanged += UpdateAccentPreview;
         ViewModel.PropertyChanged += ViewModel_OnPropertyChanged;
-        ViewModel.Updates.PropertyChanged += Updates_OnPropertyChanged;
-        ViewModel.Updates.IsOnScreen = IsUpdateOnScreen;
-        _lastUpdateState = ViewModel.Updates.State;
         ViewModel.GeneralSettings.PropertyChanged += GeneralSettings_OnPropertyChanged;
         UpdateAccentPreview();
         await ViewModel.LoadLibraryLocations();
@@ -108,8 +103,6 @@ public sealed partial class SettingsPage : Page
         base.OnNavigatedFrom(e);
         AppearanceResources.AccentChanged -= UpdateAccentPreview;
         ViewModel.PropertyChanged -= ViewModel_OnPropertyChanged;
-        ViewModel.Updates.PropertyChanged -= Updates_OnPropertyChanged;
-        ViewModel.Updates.IsOnScreen = () => false;
         ViewModel.GeneralSettings.PropertyChanged -= GeneralSettings_OnPropertyChanged;
         ViewModel.OnNavigatedFrom();
     }
@@ -173,99 +166,6 @@ public sealed partial class SettingsPage : Page
             $"ms-settings:defaultapps?registeredAUMID={Uri.EscapeDataString(AppInfo.Current.AppUserModelId)}"));
     }
 
-    private string NewerVersion => ViewModel.Updates.NewerVersion?.ToString() ?? string.Empty;
-
-    private string GetUpdateText(UpdateState state, int downloadedMegabytes) => state switch
-    {
-        UpdateState.UpToDate => Strings.Resources.SettingsUpdatesNewest(ViewModel.CurrentVersion),
-        UpdateState.Available => Strings.Resources.SettingsUpdatesAvailable(NewerVersion, ViewModel.CurrentVersion),
-        UpdateState.NoAnswer => Strings.Resources.SettingsUpdatesNoAnswer,
-        UpdateState.Checking => Strings.Resources.SettingsUpdatesAsking,
-        UpdateState.Downloading => Strings.Resources.SettingsUpdatesDownloading(NewerVersion, downloadedMegabytes, ViewModel.Updates.Megabytes),
-        UpdateState.DownloadInterrupted => Strings.Resources.SettingsUpdatesInterrupted,
-        UpdateState.DownloadDamaged => Strings.Resources.SettingsUpdatesDamaged,
-        UpdateState.DownloadTooLarge => Strings.Resources.SettingsUpdatesTooLarge,
-        UpdateState.Ready => Strings.Resources.SettingsUpdatesReady(NewerVersion),
-        UpdateState.WaitingForClip => Strings.Resources.SettingsUpdatesWaitingForClip(NewerVersion),
-        UpdateState.Installing => Strings.Resources.SettingsUpdatesInstalling(NewerVersion),
-        UpdateState.InstallFailed => Strings.Resources.SettingsUpdatesInstallFailed(NewerVersion, ViewModel.CurrentVersion),
-        _ => Strings.Resources.SettingsUpdatesCurrent(ViewModel.CurrentVersion)
-    };
-
-    private string GetUpdateButtonText(UpdateState state, int megabytes) => state switch
-    {
-        UpdateState.Available when megabytes > 0 => Strings.Resources.SettingsUpdatesDownload(megabytes),
-        UpdateState.Available => Strings.Resources.SettingsUpdatesOpenPage,
-        UpdateState.Downloading => Strings.Resources.Cancel,
-        UpdateState.DownloadInterrupted or UpdateState.DownloadDamaged or UpdateState.DownloadTooLarge or UpdateState.InstallFailed => Strings.Resources.TryAgain,
-        UpdateState.Ready or UpdateState.WaitingForClip or UpdateState.Installing => Strings.Resources.SettingsUpdatesInstall,
-        _ => Strings.Resources.SettingsUpdatesCheckNow
-    };
-
-    private bool CanPressUpdate(UpdateState state) => state is not (UpdateState.Checking or UpdateState.Installing);
-
-    private Visibility GetDownloadVisibility(UpdateState state) => state == UpdateState.Downloading ? Visibility.Visible : Visibility.Collapsed;
-
-    /// <summary>The accent marks the way on to the new version, and nothing else.</summary>
-    [DynamicWindowsRuntimeCast(typeof(Style))]
-    private Style GetUpdateButtonStyle(UpdateState state) => (Style)Application.Current.Resources[
-        state is UpdateState.Unknown or UpdateState.UpToDate or UpdateState.NoAnswer or UpdateState.Checking or UpdateState.Downloading
-            ? "DefaultButtonStyle" : "AccentButtonStyle"];
-
-    private Visibility GetUpdateSecondButtonVisibility(UpdateState state) =>
-        state is UpdateState.Available or UpdateState.InstallFailed ? Visibility.Visible : Visibility.Collapsed;
-
-    private string GetUpdateSecondButtonText(UpdateState state) =>
-        state == UpdateState.InstallFailed ? Strings.Resources.SettingsUpdatesOpenPage : Strings.Resources.WhatsNew;
-
-    // An exception escaping an async void handler ends the app with no crash record.
-    private async void UpdateButton_OnClick(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (ViewModel.Updates.State is UpdateState.Ready or UpdateState.WaitingForClip) await AskToInstallAsync();
-            else await ViewModel.ContinueUpdateAsync();
-        }
-        catch (Exception ex)
-        {
-            DefaultLogging.CreateLogger<SettingsPage>().LogError(ex, "Failed to go on with an update.");
-        }
-    }
-
-    private async void UpdateSecondButton_OnClick(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (ViewModel.Updates.State == UpdateState.InstallFailed) await ViewModel.OpenDownloadPageAsync();
-            else await WhatsNewDialog.ShowNotesAsync(ViewModel.Updates.NewerVersion);
-        }
-        catch (Exception ex)
-        {
-            DefaultLogging.CreateLogger<SettingsPage>().LogError(ex, "Failed to open the download page.");
-        }
-    }
-
-    private async Task AskToInstallAsync()
-    {
-        if (await UpdateReadyDialog.AskAsync(NewerVersion)) await ViewModel.InstallUpdateAsync();
-    }
-
-    private void Updates_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName != nameof(UpdateContext.State)) return;
-        UpdateState state = ViewModel.Updates.State;
-        if (state != UpdateState.Unknown)
-        {
-            FrameworkElementAutomationPeer.CreatePeerForElement(UpdateText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-        }
-
-        if (state == UpdateState.Ready && _lastUpdateState == UpdateState.Downloading && IsUpdateOnScreen()) _ = AskToInstallAsync();
-        _lastUpdateState = state;
-    }
-
-    /// <summary>The page stays open underneath a video, where nobody sees it.</summary>
-    private bool IsUpdateOnScreen() => this.FindAscendant<MainPage>()?.IsPlayerVisible == false;
-
     private void ViewModel_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         // Moving between Dark and Ultra dark changes neither the page's theme nor the accent, but it does change the cards.
@@ -300,20 +200,6 @@ public sealed partial class SettingsPage : Page
     private bool IsOption(int value, int option) => value == option;
 
     private double GetBarScale(int size) => PlayBarLayouts.GetScale((PlayBarSizeOption)size);
-
-    private Visibility DiscordStatusVisibility(bool isEnabled, DiscordStatus status) =>
-        isEnabled && status != DiscordStatus.None ? Visibility.Visible : Visibility.Collapsed;
-
-    private Visibility DiscordConnectedVisibility(DiscordStatus status) =>
-        status == DiscordStatus.Connected ? Visibility.Visible : Visibility.Collapsed;
-
-    private string DiscordStatusText(DiscordStatus status) => status switch
-    {
-        DiscordStatus.Connected => Strings.Resources.SettingsDiscordStatusConnected,
-        DiscordStatus.DiscordNotRunning => Strings.Resources.SettingsDiscordStatusNotRunning,
-        DiscordStatus.HelperFailed => Strings.Resources.SettingsDiscordStatusHelperFailed,
-        _ => string.Empty
-    };
 
     /// <summary>
     /// Shows the colours and figures for the theme and accent in use: the cards, the swatches, the tile's corners, the note when

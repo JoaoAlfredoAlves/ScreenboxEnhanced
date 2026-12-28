@@ -52,7 +52,6 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
     private readonly PlaylistsContext _playlistsContext;
     private readonly IPlaylistService _playlistService;
     private readonly IRecentMediaCoordinator _recentMediaCoordinator;
-    private readonly IUpdateCoordinator _updateCoordinator;
     private readonly ILogger<MainPageViewModel> _logger;
 
     /// <summary>
@@ -66,7 +65,7 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
     public MainPageViewModel(PlayerSettingsContext playerSettings, GeneralSettingsContext generalSettings, ISearchService searchService, INavigationService navigationService,
         LibraryContext libraryContext, ILibraryCoordinator libraryCoordinator,
         PlaylistsContext playlistsContext, IPlaylistService playlistService,
-        IRecentMediaCoordinator recentMediaCoordinator, IUpdateCoordinator updateCoordinator,
+        IRecentMediaCoordinator recentMediaCoordinator,
         ILogger<MainPageViewModel> logger)
     {
         _playerSettings = playerSettings;
@@ -77,7 +76,6 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
         _playlistsContext = playlistsContext;
         _playlistService = playlistService;
         _recentMediaCoordinator = recentMediaCoordinator;
-        _updateCoordinator = updateCoordinator;
         _logger = logger;
         SearchQuery = string.Empty;
         CriticalErrorMessage = string.Empty;
@@ -263,8 +261,6 @@ public sealed partial class MainPageViewModel : ObservableRecipient,
 
     public async Task FetchLibraries()
     {
-        _ = _updateCoordinator.StartAsync(); // Handles its own errors, and GitHub must not hold up the library.
-
         try
         {
             await _libraryCoordinator.EnsureWatchingAsync();

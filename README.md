@@ -1,3 +1,5 @@
+> **Personal build.** Forked from [KayTwoOne/ScreenboxEnhanced](https://github.com/KayTwoOne/ScreenboxEnhanced) and modified on 28 December 2026: the in-app updater, the "What's new" dialog and the Discord presence helper were removed, along with the `packageManagement` and `runFullTrust` capabilities. Sections below that describe them do not apply to this fork.
+
 <p align="center">
   <img width="128" align="center" src="Screenbox/Assets/StoreLogo.scale-400.png" alt="Screenbox Enhanced logo">
 </p>

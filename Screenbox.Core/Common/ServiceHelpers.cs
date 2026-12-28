@@ -67,7 +67,6 @@ public static class ServiceHelpers
         services.AddSingleton<CastContext>();
         services.AddSingleton<LibraryContext>();
         services.AddSingleton<MetadataScanContext>();
-        services.AddSingleton<UpdateContext>();
         services.AddSingleton<PlayQueueContext>();
         services.AddSingleton<WindowContext>();
         services.AddSingleton<PlayerSettingsContext>();
@@ -81,7 +80,6 @@ public static class ServiceHelpers
         services.AddSingleton<IPlayQueueBufferManager, PlayQueueBufferManager>();
         services.AddSingleton<IPlaybackProgressTracker, PlaybackProgressTracker>();
         services.AddSingleton<IMetadataScrapeCoordinator, MetadataScrapeCoordinator>();
-        services.AddSingleton<IUpdateCoordinator, UpdateCoordinator>();
         services.AddSingleton<ISubtitleResizeCoordinator, SubtitleResizeCoordinator>();
         services.AddSingleton<IRecentMediaCoordinator, RecentMediaCoordinator>();
 
@@ -116,11 +114,8 @@ public static class ServiceHelpers
         services.AddSingleton<ITitleDetailsService, TitleDetailsService>();
 
         // Its HttpClient waits for the first check, which the user asks for or switches on.
-        services.AddSingleton<IUpdateService, UpdateService>();
 
         // Opt-in too. Constructing it subscribes to nothing; only turning it on starts the helper and follows playback.
-        // Its DiscordActivityLabels come from the app, which owns the strings.
-        services.AddSingleton<IDiscordPresenceService, DiscordPresenceService>();
         services.AddSingleton<IPlaylistThumbnailService, PlaylistThumbnailService>();
         services.AddSingleton<ISourceMetadataService, StorageMetadataService>();
         services.AddSingleton<IPlaybackMetadataService, VlcMetadataService>();

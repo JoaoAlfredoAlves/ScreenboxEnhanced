@@ -49,26 +49,6 @@ public sealed partial class NotificationView : UserControl
                 Content = CreateContentWithTrailingIcon(actionContent),
                 Command = actionCommand,
             },
-            NotificationKind.UpdateAvailable when actionCommand is not null => new Button
-            {
-                Content = Strings.Resources.UpdateDownload,
-                Command = actionCommand,
-            },
-            NotificationKind.UpdateReady => new Button
-            {
-                Content = Strings.Resources.SettingsUpdatesInstall,
-                Command = actionCommand,
-            },
-            NotificationKind.UpdateInstalled => new Button
-            {
-                Content = Strings.Resources.WhatsNew,
-                Command = new AsyncRelayCommand(() => WhatsNewDialog.ShowNotesAsync()),
-            },
-            NotificationKind.UpdateAvailable => new HyperlinkButton
-            {
-                Content = CreateContentWithTrailingIcon(Strings.Resources.SettingsUpdatesOpenPage),
-                NavigateUri = UpdateService.ReleasePage,
-            },
             NotificationKind.ResumePosition => new Button
             {
                 Content = Strings.Resources.GoToPosition(actionContent),
@@ -109,11 +89,6 @@ public sealed partial class NotificationView : UserControl
             NotificationKind.PlaylistRenamed => Strings.Resources.PlaylistRenamedNotificationTitle(title ?? string.Empty),
             NotificationKind.PlaylistItemsAdded when numericValue is double count => Strings.Resources.PlaylistItemsAddedNotificationTitle(count, title ?? string.Empty),
             NotificationKind.ResumePosition => Strings.Resources.ResumePositionNotificationTitle,
-            NotificationKind.UpdateAvailable => Strings.Resources.UpdateAvailableNotificationTitle(title ?? string.Empty),
-            NotificationKind.UpdateReady => Strings.Resources.UpdateReadyTitle(title ?? string.Empty),
-            NotificationKind.UpdateFailed => Strings.Resources.UpdateFailedNotificationTitle(title ?? string.Empty),
-            NotificationKind.UpdateWaitsForClip => Strings.Resources.UpdateWaitsForClipNotificationTitle,
-            NotificationKind.UpdateInstalled => Strings.Resources.UpdateInstalledNotificationTitle(title ?? string.Empty),
             NotificationKind.ItemHidden => Strings.Resources.ItemHiddenNotificationTitle(title ?? string.Empty),
             NotificationKind.FolderWatched => Strings.Resources.MarkedAsWatchedNotificationTitle(title ?? string.Empty),
             NotificationKind.FolderUnwatched => Strings.Resources.MarkedAsUnwatchedNotificationTitle(title ?? string.Empty),
@@ -143,9 +118,6 @@ public sealed partial class NotificationView : UserControl
             NotificationKind.ClipOverSource => Strings.Resources.ClipOverSourceNotificationMessage,
             NotificationKind.ClipTooLongForGif => Strings.Resources.ClipTooLongForGifNotificationMessage,
             NotificationKind.SubtitleAdded => message,
-            NotificationKind.UpdateReady => Strings.Resources.UpdateReadyMessage,
-            NotificationKind.UpdateFailed => Strings.Resources.UpdateFailedNotificationMessage,
-            NotificationKind.UpdateWaitsForClip => Strings.Resources.UpdateWaitsForClipNotificationMessage,
             _ => null,
         };
     }
