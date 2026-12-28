@@ -93,7 +93,7 @@ jobs:
         run: ./scripts/Update-AppxManifest.ps1 -Identity Sideload
 
       - name: Update project version
-        run: ./scripts/Update-ProjectVersion.ps1
+        run: ./scripts/Update-ProjectVersion.ps1 -Version "0.$(Get-Date -Format yyMM).$((Get-Date).Day).${{ github.run_number }}"
 
       - name: Create self-signed certificate
         id: certificate
