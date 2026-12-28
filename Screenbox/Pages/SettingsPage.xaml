@@ -894,6 +894,14 @@
                     </interactivity:Interaction.Behaviors>
                 </ctc:SettingsExpander>
 
+                <ctc:SettingsCard
+                    Margin="{StaticResource SettingsCardMargin}"
+                    Description="{x:Bind strings:Resources.SettingsCatalogViewDescription}"
+                    Header="{x:Bind strings:Resources.SettingsCatalogViewHeader}"
+                    HeaderIcon="{ui:FontIcon Glyph=&#xE8A9;}">
+                    <ToggleSwitch IsOn="{x:Bind ViewModel.VideosCatalogView, Mode=TwoWay}" />
+                </ctc:SettingsCard>
+
                 <ctc:SettingsExpander
                     Margin="{StaticResource SettingsCardMargin}"
                     Header="{x:Bind strings:Resources.RefreshLibraries}"

@@ -253,6 +253,10 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
         // Only the library tells which folders have nothing left to show.
         _dispatcherQueue.TryEnqueue(() => ApplyHidden(_libraryContext.Hidden));
         _dispatcherQueue.TryEnqueue(Rearrange);
+        _dispatcherQueue.TryEnqueue(() =>
+        {
+            if (IsCatalogStale()) RefreshFolderContent();
+        });
     }
 
     public void Receive(PropertyChangedMessage<bool> message)
@@ -831,7 +835,8 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
         HasNoMatches = Items.Count > 0 && _shown.Count == 0;
         if (FolderCount is not null) FolderCount = _shown.Count(item => item.IsFolder);
         Groups.Clear();
-        if (_categories.Count == 0)
+        bool isCatalog = IsVideosRoot && _libraryContext.CatalogSections.Count > 0;
+        if (_categories.Count == 0 && !isCatalog)
         {
             // The list itself where nothing is left out or moved, so folders appear as they are found.
             ShownItems = _shown.SequenceEqual(Items) ? Items : _shown;
@@ -849,6 +854,12 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
         for (int i = 0; i < groupings.Count; i++)
         {
             FolderCategoryDto? category = groupings[i].Category;
+            if (isCatalog && category is null)
+            {
+                AddCatalogSections(groupings[i].Folders);
+                continue;
+            }
+
             Groups.Add(new FolderCategoryGroup(category, groupings[i].Folders,
                 category?.IsCollapsed ?? IsOtherFoldersCollapsed,
                 // Moving past a category that is not shown would look like nothing had happened.
@@ -857,6 +868,23 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
         }
 
         IsGrouped = true;
+    }
+
+    /// <summary>Groups the titles the owner put in no category by the collections their folders are in.</summary>
+    private void AddCatalogSections(IReadOnlyList<StorageItemViewModel> titles)
+    {
+        IEnumerable<IGrouping<string, StorageItemViewModel>> sections = titles
+            .GroupBy(title => _libraryContext.CatalogSections.TryGetValue(title.Path, out string? section) ? section : string.Empty)
+            .OrderBy(section => section.Key.Length == 0)
+            .ThenBy(section => section.Key, StringComparer.CurrentCultureIgnoreCase);
+        foreach (IGrouping<string, StorageItemViewModel> section in sections)
+        {
+            bool isCollapsed = section.Key.Length == 0
+                ? IsOtherFoldersCollapsed
+                : _libraryContext.CollapsedSections.Contains(section.Key);
+            Groups.Add(new FolderCategoryGroup(null, section.ToList(), isCollapsed,
+                isFirst: Groups.Count == 0, canMoveUp: false, canMoveDown: false, section.Key));
+        }
     }
 
     /// <summary>Whether this library's Other folders section is collapsed. Music and Videos each remember their own.</summary>
@@ -943,7 +971,12 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
         group.SetCollapsed(isCollapsed);
         try
         {
-            if (group.Id is null)
+            if (group.Id is null && group.Name.Length > 0)
+            {
+                if (isCollapsed) _libraryContext.CollapsedSections.Add(group.Name);
+                else _libraryContext.CollapsedSections.Remove(group.Name);
+            }
+            else if (group.Id is null)
             {
                 IsOtherFoldersCollapsed = isCollapsed;
             }
@@ -1152,6 +1185,8 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
         }
 
         if (!_isActive) return;
+        found = await ToCatalogAsync(found);
+        if (!_isActive) return;
         _libraryContext.RootListings[Library] = found;
         bool isUnchanged = known is { Count: > 0 } && known.Select(item => item.Path).SequenceEqual(found.Select(item => item.Path));
 
@@ -1163,6 +1198,54 @@ public partial class FolderViewPageViewModel : ObservableRecipient,
         }
 
         FinishItems();
+    }
+
+    /// <summary>
+    /// Swaps the library's folders for a tile for each title inside them. Returns the folders as they are when the
+    /// catalog is off, or while the videos are still being read.
+    /// </summary>
+    private async Task<List<IStorageItem>> ToCatalogAsync(List<IStorageItem> listed)
+    {
+        if (Library is not MediaPlaybackType.Video) return listed;
+        _libraryContext.CatalogSections.Clear();
+        _libraryContext.CatalogRoots = listed.OfType<IStorageFolder>().Select(folder => ((IStorageItem)folder).Path).ToList();
+        IReadOnlyList<CatalogEntry> entries = BuildCatalog();
+        if (entries.Count == 0) return listed;
+
+        List<IStorageItem> tiles = [];
+        foreach (CatalogEntry entry in entries)
+        {
+            try
+            {
+                IStorageItem tile = listed.FirstOrDefault(item => string.Equals(item.Path, entry.Path, StringComparison.OrdinalIgnoreCase))
+                    ?? (entry.IsFile
+                        ? await StorageFile.GetFileFromPathAsync(entry.Path)
+                        : (IStorageItem)await StorageFolder.GetFolderFromPathAsync(entry.Path));
+                tiles.Add(tile);
+                _libraryContext.CatalogSections[tile.Path] = entry.Section;
+            }
+            catch (Exception e)
+            {
+                // Moved or deleted since the library was read. Type only: the message can hold the path.
+                _logger.LogWarning("Left a title out of the catalog ({ExceptionType}).", e.GetType().Name);
+            }
+        }
+
+        return tiles;
+    }
+
+    private IReadOnlyList<CatalogEntry> BuildCatalog() =>
+        _libraryContext.IsLoadingVideos || _libraryContext.Videos.Videos.Count == 0 || !_librarySettings.VideosCatalogView
+            ? []
+            : CatalogTitles.Build(_libraryContext.Videos.Videos.Select(video => video.Location), _libraryContext.CatalogRoots);
+
+    /// <summary>Whether the videos now make a different catalog from the one on the page.</summary>
+    private bool IsCatalogStale()
+    {
+        if (_libraryContext.CatalogRoots.Count == 0) return false;
+        IReadOnlyList<CatalogEntry> entries = BuildCatalog();
+        return entries.Count > 0 && (entries.Count != _libraryContext.CatalogSections.Count
+            || entries.Any(entry => !_libraryContext.CatalogSections.ContainsKey(entry.Path)));
     }
 
     /// <summary>Reads the genres when the page is narrowed to one. Without them it would show nothing, so it shows everything.</summary>

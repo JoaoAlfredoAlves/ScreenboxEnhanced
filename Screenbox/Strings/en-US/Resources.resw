@@ -2611,4 +2611,10 @@
   <data name="VideoSettingsResetStatusMessage" xml:space="preserve">
     <value>Video settings: Reset</value>
   </data>
+  <data name="SettingsCatalogViewHeader" xml:space="preserve">
+    <value>Show videos as a catalog</value>
+  </data>
+  <data name="SettingsCatalogViewDescription" xml:space="preserve">
+    <value>One tile for each title, however deep its folder, grouped by the folders it is in.</value>
+  </data>
 </root>

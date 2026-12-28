@@ -55,6 +55,13 @@ public sealed partial class LibrarySettingsContext : SettingsContextBase<Library
         set => Set(MetadataTmdbApiKeyKey, value);
     }
 
+    /// <summary>Whether the Videos library lists every title, however deep its folder, instead of the library's folders.</summary>
+    public bool VideosCatalogView
+    {
+        get => Get("Videos/CatalogView", true);
+        set => Set("Videos/CatalogView", value);
+    }
+
     public bool VideosOtherFoldersCollapsed
     {
         get => Get(VideosOtherFoldersCollapsedKey, false);

@@ -77,6 +77,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
     [ObservableProperty] public partial bool FollowWindowsMotion { get; set; }
     [ObservableProperty] public partial bool ReduceMotion { get; set; }
     [ObservableProperty] public partial bool SearchRemovableStorage { get; set; }
+    [ObservableProperty] public partial bool VideosCatalogView { get; set; }
     [ObservableProperty] public partial bool AdvancedMode { get; set; }
     [ObservableProperty] public partial int VideoUpscaling { get; set; }
     [ObservableProperty] public partial string GlobalArguments { get; set; } = string.Empty;
@@ -213,6 +214,7 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         FollowWindowsMotion = GeneralSettings.FollowWindowsMotion;
         ReduceMotion = GeneralSettings.ReduceMotion;
         MetadataEnabled = LibrarySettings.MetadataEnabled;
+        VideosCatalogView = LibrarySettings.VideosCatalogView;
         MetadataUseAniList = LibrarySettings.MetadataUseAniList;
         MetadataUseJikan = LibrarySettings.MetadataUseJikan;
         MetadataUseTmdb = LibrarySettings.MetadataUseTmdb;
@@ -421,6 +423,8 @@ public sealed partial class SettingsPageViewModel : ObservableRecipient,
         // The answer is about the key that was sent, not one typed since.
         if (asked == LibrarySettings.TmdbApiKey) TmdbKeyState = state;
     }
+
+    partial void OnVideosCatalogViewChanged(bool value) => LibrarySettings.VideosCatalogView = value;
 
     partial void OnSearchRemovableStorageChanged(bool value)
     {

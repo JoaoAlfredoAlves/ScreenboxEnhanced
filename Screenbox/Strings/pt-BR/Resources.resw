@@ -1194,5 +1194,11 @@
   <data name="Dark" xml:space="preserve">
     <value>Escuro</value>
   </data>
+  <data name="SettingsCatalogViewHeader" xml:space="preserve">
+    <value>Mostrar vídeos como catálogo</value>
+  </data>
+  <data name="SettingsCatalogViewDescription" xml:space="preserve">
+    <value>Um cartão para cada título, mesmo dentro de subpastas, agrupado pelas pastas em que ele está.</value>
+  </data>
 </root>
 

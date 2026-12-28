@@ -15,7 +15,7 @@ public sealed partial class FolderCategoryGroup : ObservableCollection<StorageIt
     /// <summary>Gets the category's id, or null for Other folders.</summary>
     public string? Id { get; }
 
-    /// <summary>Gets the category's name, or an empty string for Other folders, whose name the view supplies.</summary>
+    /// <summary>Gets the category's or catalog section's name, or an empty string for Other folders, whose name the view supplies.</summary>
     public string Name { get; }
 
     public bool IsOther => Id is null;
@@ -38,10 +38,10 @@ public sealed partial class FolderCategoryGroup : ObservableCollection<StorageIt
     public bool CanMoveDown { get; }
 
     public FolderCategoryGroup(FolderCategoryDto? category, IReadOnlyList<StorageItemViewModel> folders, bool isCollapsed,
-        bool isFirst, bool canMoveUp, bool canMoveDown)
+        bool isFirst, bool canMoveUp, bool canMoveDown, string? sectionName = null)
     {
         Id = category?.Id;
-        Name = category?.Name ?? string.Empty;
+        Name = category?.Name ?? sectionName ?? string.Empty;
         Folders = folders;
         FolderCount = folders.Count(folder => !folder.IsFile);
         IsFirst = isFirst;

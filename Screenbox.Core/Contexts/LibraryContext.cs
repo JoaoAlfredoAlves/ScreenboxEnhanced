@@ -49,6 +49,15 @@ public sealed partial class LibraryContext : ObservableRecipient
     /// </summary>
     internal Dictionary<MediaPlaybackType, IReadOnlyList<IStorageItem>> RootListings { get; } = [];
 
+    /// <summary>The section of each catalog tile, by path. Empty while the Videos root shows the folders themselves.</summary>
+    internal Dictionary<string, string> CatalogSections { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The library folders the catalog was built from.</summary>
+    internal IReadOnlyList<string> CatalogRoots { get; set; } = [];
+
+    /// <summary>The catalog sections collapsed since the app started.</summary>
+    internal HashSet<string> CollapsedSections { get; } = [];
+
     /// <summary>Which video folders are shown. Kept while the app is open, so Back returns to the same list, and never saved.</summary>
     internal FolderFilter VideosFilter { get; set; }
 
